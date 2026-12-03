@@ -1,9 +1,10 @@
 """렌더링된 카드뉴스를 인스타그램에 캐러셀(여러 장) 게시물로 올립니다.
 
 필요한 환경 변수 (GitHub Secrets에 저장):
-  IG_ACCESS_TOKEN   인스타그램 사용자 액세스 토큰 (Instagram API with Instagram Login)
+  IG_ACCESS_TOKEN   액세스 토큰 (Meta 앱 > API setup with Unified login 에서 발급)
 선택:
   IG_USER_ID        인스타 계정 ID (없으면 토큰으로 자동 조회)
+  GRAPH_HOST        API 주소 (기본 https://graph.facebook.com)
   IMAGE_BASE_URL    이미지 공개 주소의 앞부분 (워크플로가 자동으로 넣어요)
   DRY_RUN=1         실제로 올리지 않고 토큰·이미지 주소만 확인
 
@@ -19,7 +20,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
-API = "https://graph.instagram.com"
+API = os.environ.get("GRAPH_HOST", "").strip() or "https://graph.facebook.com"
 VERSION = os.environ.get("GRAPH_VERSION", "").strip()
 BASE = f"{API}/{VERSION}" if VERSION else API
 
@@ -70,9 +71,16 @@ def main(post_dir: Path):
     base_url = os.environ["IMAGE_BASE_URL"].rstrip("/")
     urls = [f"{base_url}/media/{post_dir.name}/{img.name}" for img in images]
 
-    me = call("GET", "me", fields="user_id,username")
-    ig_id = os.environ.get("IG_USER_ID") or me["user_id"]
-    print(f"계정: @{me.get('username')} (ID {ig_id})")
+    ig_id = os.environ.get("IG_USER_ID", "").strip()
+    if not ig_id:
+        accounts = call("GET", "me/assigned_instagram_accounts").get("data", [])
+        if len(accounts) != 1:
+            raise SystemExit(f"인스타 계정을 하나로 정할 수 없어요. IG_USER_ID를 넣어주세요: {accounts}")
+        ig_id = accounts[0]["id"]
+    username = call("GET", ig_id, fields="username").get("username")
+    if username != "ossada.jp":
+        raise SystemExit(f"연결된 계정이 @ossada.jp가 아니에요: @{username}")
+    print(f"계정: @{username} (ID {ig_id})")
 
     for url in urls:
         wait_for_url(url)

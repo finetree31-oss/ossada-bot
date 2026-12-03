@@ -25,5 +25,5 @@ scripts/publish.py     인스타그램 캐러셀 업로드
 
 Settings → Secrets and variables → Actions
 
-- `IG_ACCESS_TOKEN` — Instagram API with Instagram Login 사용자 토큰 (장기 토큰, 60일마다 갱신)
+- `IG_ACCESS_TOKEN` — Meta 앱의 "API setup with Unified login"에서 발급한 토큰
 - `IG_USER_ID` — (선택) 인스타 계정 ID
