@@ -1,0 +1,45 @@
+name: 텔레그램 승인 확인
+
+# 텔레그램에서 [올리기]/[보류] 버튼을 눌렀는지 10분마다 확인해요.
+# (GitHub 사정으로 몇 분 늦게 실행될 때도 있어요.)
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 준비물 설치
+        run: pip install -q requests==2.32.3
+
+      - name: 버튼 확인하고 올리기
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+        run: python scripts/telegram_poll.py
+
+      - name: 게시 기록 저장
+        if: always()
+        run: |
+          git config user.name "ossada-bot"
+          git config user.email "ossada-bot@users.noreply.github.com"
+          git add posts/*/posted.json 2>/dev/null || true
+          git diff --cached --quiet || { git commit -m "게시 완료 (텔레그램 승인)" && git push; }

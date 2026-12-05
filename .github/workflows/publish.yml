@@ -6,10 +6,14 @@ on:
       post:
         description: "올릴 게시물 폴더 이름 (예: 001-tax-refund-change)"
         required: true
-      dry_run:
-        description: "확인만 하기 (체크하면 인스타에 올리지 않아요)"
-        type: boolean
-        default: true
+      mode:
+        description: "어떻게 할까요?"
+        type: choice
+        default: 텔레그램으로 승인 요청
+        options:
+          - 텔레그램으로 승인 요청
+          - 확인만 하기 (인스타 토큰 점검)
+          - 바로 인스타에 올리기
 
 permissions:
   contents: write
@@ -53,16 +57,24 @@ jobs:
           git push
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: 텔레그램으로 승인 요청 보내기
+        if: ${{ inputs.mode == '텔레그램으로 승인 요청' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/telegram_preview.py "posts/${{ inputs.post }}"
+
       - name: 인스타그램에 올리기
+        if: ${{ inputs.mode != '텔레그램으로 승인 요청' }}
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ steps.commit.outputs.sha }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          DRY_RUN: ${{ inputs.mode == '바로 인스타에 올리기' && '0' || '1' }}
         run: python scripts/publish.py "posts/${{ inputs.post }}"
 
       - name: 게시 기록 저장
-        if: ${{ !inputs.dry_run }}
+        if: ${{ inputs.mode == '바로 인스타에 올리기' }}
         run: |
           git add "posts/${{ inputs.post }}/posted.json"
           git commit -m "게시 완료: ${{ inputs.post }}"
