@@ -28,6 +28,10 @@ def render(post_dir: Path) -> list[Path]:
         for slide in slides:
             page.goto(slide.resolve().as_uri(), wait_until="networkidle")
             page.evaluate("document.fonts.ready")
+            broken = page.evaluate(
+                "[...document.images].filter(i => !(i.complete && i.naturalWidth > 0)).map(i => i.src)")
+            if broken:
+                raise SystemExit(f"사진을 불러오지 못했어요 ({slide.name}): {broken}")
             page.wait_for_timeout(300)
             out = out_dir / f"{slide.stem}.jpg"
             page.screenshot(path=str(out), type="jpeg", quality=92,

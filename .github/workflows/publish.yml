@@ -12,6 +12,7 @@ on:
         default: 텔레그램으로 승인 요청
         options:
           - 텔레그램으로 승인 요청
+          - 미리보기 이미지만 만들기
           - 확인만 하기 (인스타 토큰 점검)
           - 바로 인스타에 올리기
 
@@ -65,7 +66,7 @@ jobs:
         run: python scripts/telegram_preview.py "posts/${{ inputs.post }}"
 
       - name: 인스타그램에 올리기
-        if: ${{ inputs.mode != '텔레그램으로 승인 요청' }}
+        if: ${{ inputs.mode == '확인만 하기 (인스타 토큰 점검)' || inputs.mode == '바로 인스타에 올리기' }}
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
